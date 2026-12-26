@@ -134,7 +134,7 @@
     import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getDatabase, ref, set, update, remove, onValue, onDisconnect, runTransaction, get
+      getDatabase, ref, set, update, onValue, onDisconnect, runTransaction, get
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
@@ -181,14 +181,8 @@
       renderControls();
     }
 
-    function nowServer() {
-      return Date.now() + serverOffset;
-    }
-
-    function clearSubs() {
-      unsubs.forEach(fn => fn && fn());
-      unsubs = [];
-    }
+    function nowServer() { return Date.now() + serverOffset; }
+    function clearSubs() { unsubs.forEach(fn => fn && fn()); unsubs = []; }
 
     function renderSeats() {
       const row = document.getElementById("seatsRow");
@@ -201,12 +195,9 @@
         if (currentGame === "g3" && i === 0) el.classList.add("boss");
         if (currentGame === "g3" && gameState.state?.marks?.[i] === "ok") el.classList.add("ok");
         if (currentGame === "g3" && gameState.state?.marks?.[i] === "bad") el.classList.add("bad");
-
         el.innerHTML = `<span class="idx">${i + 1}</span><span>${s ? s.code : "·"}</span>`;
         el.onclick = () => {
-          if (currentGame === "g1" && mySeat !== null && s && s.uid !== myUid) {
-            invite1v1(mySeat, i);
-          }
+          if (currentGame === "g1" && mySeat !== null && s && s.uid !== myUid) invite1v1(mySeat, i);
         };
         row.appendChild(el);
       }
@@ -219,11 +210,7 @@
         const active = matches.find(m => m.p1 === mySeat || m.p2 === mySeat) || matches[0];
         arena.innerHTML = `
           <div class="g1-wrap">
-            <div class="g1-scores">
-              <span>${active ? active.s1 : 0}</span>
-              <span>⇄</span>
-              <span>${active ? active.s2 : 0}</span>
-            </div>
+            <div class="g1-scores"><span>${active ? active.s1 : 0}</span><span>⇄</span><span>${active ? active.s2 : 0}</span></div>
             <div class="g1-choices">
               <button class="shape-btn" id="pickTri">△</button>
               <button class="shape-btn" id="pickSq">□</button>
@@ -253,23 +240,17 @@
           <button class="btn" id="splitBtn">◫</button>
           <button class="btn" id="ejectBtn">●</button>`;
       } else if (currentGame === "g3") {
-        if (mySeat === 0) {
-          html = `<button class="btn" id="cmdDown">⌄</button><button class="btn" id="cmdUp">⌃</button>`;
-        } else {
-          html = `<button class="btn" id="actDown">⌄</button><button class="btn" id="actUp">⌃</button>`;
-        }
+        html = mySeat === 0
+          ? `<button class="btn" id="cmdDown">⌄</button><button class="btn" id="cmdUp">⌃</button>`
+          : `<button class="btn" id="actDown">⌄</button><button class="btn" id="actUp">⌃</button>`;
       } else {
         html = `<span style="color:var(--muted)">△ / □</span>`;
       }
-      if (lastError) {
-        html += `<span class="err-pill" title="${lastError}">${lastError}</span>`;
-      }
+      if (lastError) html += `<span class="err-pill" title="${lastError}">${lastError}</span>`;
       box.innerHTML = html;
 
       if (currentGame === "g2") {
-        box.querySelectorAll("[data-d]").forEach(b => {
-          b.onclick = () => stepG2("move", b.dataset.d.split(",").map(Number));
-        });
+        box.querySelectorAll("[data-d]").forEach(b => b.onclick = () => stepG2("move", b.dataset.d.split(",").map(Number)));
         document.getElementById("splitBtn").onclick = () => stepG2("split");
         document.getElementById("ejectBtn").onclick = () => stepG2("eject");
       } else if (currentGame === "g3") {
@@ -286,18 +267,17 @@
     async function armCellDisconnect(cellKey) {
       if (!myUid || myCellDisconnects.has(cellKey)) return;
       myCellDisconnects.add(cellKey);
-      await onDisconnect(ref(db, `games/g2/board/cells/${cellKey}`)).remove();
+      await onDisconnect(ref(db, `games/g2/board/cells/${cellKey}`)).remove().catch(() => {});
     }
 
     async function claimSeatOrQueue(gameId, uid, code) {
       const seatsRef = ref(db, `games/${gameId}/seats`);
       const snap = await get(seatsRef);
       const val = snap.val() || {};
-
       for (let i = 0; i < 10; i++) {
         if (val[i]?.uid === uid) {
           mySeat = i;
-          await onDisconnect(ref(db, `games/${gameId}/seats/${i}`)).remove();
+          await onDisconnect(ref(db, `games/${gameId}/seats/${i}`)).remove().catch(() => {});
           return i;
         }
       }
@@ -307,7 +287,7 @@
           const tx = await runTransaction(sRef, cur => cur ? cur : { uid, code, ts: nowServer() });
           if (tx.committed && tx.snapshot.val()?.uid === uid) {
             mySeat = i;
-            await onDisconnect(sRef).remove();
+            await onDisconnect(sRef).remove().catch(() => {});
             return i;
           }
         }
@@ -315,7 +295,7 @@
       mySeat = null;
       const qRef = ref(db, `games/${gameId}/queue/${uid}`);
       await set(qRef, { code, ts: nowServer() });
-      await onDisconnect(qRef).remove();
+      await onDisconnect(qRef).remove().catch(() => {});
       return null;
     }
 
@@ -324,10 +304,7 @@
       currentGame = gameId;
       mySeat = null;
       document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.game === gameId));
-      renderSeats();
-      renderArena();
-      renderControls();
-
+      renderSeats(); renderArena(); renderControls();
       if (!myUid) return;
 
       const seatsRef = ref(db, `games/${gameId}/seats`);
@@ -339,16 +316,11 @@
       unsubs.push(onValue(seatsRef, async snap => {
         seatsData = snap.val() || {};
         let found = null;
-        for (let i = 0; i < 10; i++) {
-          if (seatsData[i]?.uid === myUid) found = i;
-        }
-        if (found === null && queueData[myUid]) {
-          await claimSeatOrQueue(gameId, myUid, myCode).catch(() => {});
-        }
+        for (let i = 0; i < 10; i++) if (seatsData[i]?.uid === myUid) found = i;
+        if (found === null && queueData[myUid]) await claimSeatOrQueue(gameId, myUid, myCode).catch(() => {});
         mySeat = found;
         document.getElementById("roleBadge").style.display = mySeat === null ? "inline-flex" : "none";
-        renderSeats();
-        renderControls();
+        renderSeats(); renderControls();
       }, e => setStatus("err", e.code || e.message)));
 
       unsubs.push(onValue(queueRef, snap => { queueData = snap.val() || {}; }));
@@ -366,9 +338,7 @@
 
     async function invite1v1(fromSeat, toSeat) {
       const id = [fromSeat, toSeat].sort().join("_");
-      await runTransaction(ref(db, `games/g1/matches/${id}`), cur => cur || {
-        p1: fromSeat, p2: toSeat, c1: null, c2: null, s1: 0, s2: 0
-      });
+      await runTransaction(ref(db, `games/g1/matches/${id}`), cur => cur || { p1: fromSeat, p2: toSeat, c1: null, c2: null, s1: 0, s2: 0 });
     }
 
     async function pick1v1(shape) {
@@ -381,8 +351,7 @@
         const isP1 = cur.p1 === mySeat;
         const c1 = isP1 ? shape : cur.c1;
         const c2 = !isP1 ? shape : cur.c2;
-        let s1 = cur.s1 || 0;
-        let s2 = cur.s2 || 0;
+        let s1 = cur.s1 || 0, s2 = cur.s2 || 0;
         if (c1 && c2) {
           if (c1 === c2) s2 = (s2 + 1) > 10 ? 0 : s2 + 1;
           else s1 = (s1 + 1) > 10 ? 0 : s1 + 1;
@@ -398,32 +367,28 @@
         const key = `${myUid}_0`;
         const x = Math.floor(Math.random() * GRID_SIZE);
         const y = Math.floor(Math.random() * GRID_SIZE);
-        await set(ref(db, `games/g2/board/cells/${key}`), { uid: myUid, code: myCode, x, y, mass: 1 });
+        await set(ref(db, `games/g2/board/cells/${key}`), { uid: myUid, code: myCode, x, y, mass: 1 }).catch(() => {});
         await armCellDisconnect(key);
       }
       await runTransaction(ref(db, "games/g2/board/foods"), cur => {
         if (cur) return cur;
         const foods = {};
-        for (let i = 0; i < 18; i++) {
-          foods[`f_${i}`] = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
-        }
+        for (let i = 0; i < 18; i++) foods[`f_${i}`] = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
         return foods;
-      });
+      }).catch(() => {});
       await runTransaction(ref(db, "games/g2/board/thorns"), cur => cur || {
         t0: { x: 4, y: 4 }, t1: { x: 11, y: 4 }, t2: { x: 4, y: 11 }, t3: { x: 11, y: 11 }
-      });
+      }).catch(() => {});
     }
 
     async function stepG2(action, dir = [0, 0]) {
       if (mySeat === null) return;
       const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
       if (!order.length) return;
-
       await runTransaction(ref(db, "games/g2"), cur => {
         if (!cur) return cur;
         const activeTurn = cur.turn ?? order[0];
         if (activeTurn !== mySeat) return cur;
-
         const cells = { ...(cur.board?.cells || {}) };
         const foods = { ...(cur.board?.foods || {}) };
         const thorns = cur.board?.thorns || {};
@@ -434,9 +399,7 @@
             const c = { ...cells[k] };
             const nx = Math.max(0, Math.min(GRID_SIZE - 1, c.x + dir[0]));
             const ny = Math.max(0, Math.min(GRID_SIZE - 1, c.y + dir[1]));
-            c.x = nx; c.y = ny;
-            cells[k] = c;
-
+            c.x = nx; c.y = ny; cells[k] = c;
             for (const [fk, f] of Object.entries(foods)) {
               if (f.x === nx && f.y === ny) {
                 c.mass += 1;
@@ -460,11 +423,7 @@
           const baseKey = myKeys[0];
           if (baseKey && cells[baseKey].mass >= 2 && myKeys.length < 4) {
             cells[baseKey] = { ...cells[baseKey], mass: cells[baseKey].mass - 1 };
-            cells[`${myUid}_${nowServer()}`] = {
-              uid: myUid, code: myCode,
-              x: Math.min(GRID_SIZE - 1, cells[baseKey].x + 1),
-              y: cells[baseKey].y, mass: 1
-            };
+            cells[`${myUid}_${nowServer()}`] = { uid: myUid, code: myCode, x: Math.min(GRID_SIZE - 1, cells[baseKey].x + 1), y: cells[baseKey].y, mass: 1 };
           }
         } else if (action === "eject") {
           const baseKey = myKeys[0];
@@ -473,13 +432,8 @@
             foods[`f_${nowServer()}`] = { x: cells[baseKey].x, y: cells[baseKey].y };
           }
         }
-
         const nextSeat = order[(order.indexOf(mySeat) + 1) % order.length];
-        return {
-          ...cur,
-          board: { ...(cur.board || {}), cells, foods, thorns },
-          turn: nextSeat
-        };
+        return { ...cur, board: { ...(cur.board || {}), cells, foods, thorns }, turn: nextSeat };
       });
     }
 
@@ -532,13 +486,9 @@
       if (e.key.toLowerCase() === "w") stepG2("eject");
     });
 
-    document.querySelectorAll(".tab").forEach(t => {
-      t.onclick = () => bindGame(t.dataset.game);
-    });
+    document.querySelectorAll(".tab").forEach(t => t.onclick = () => bindGame(t.dataset.game));
 
-    onValue(ref(db, ".info/serverTimeOffset"), snap => {
-      serverOffset = Number(snap.val() || 0);
-    });
+    onValue(ref(db, ".info/serverTimeOffset"), snap => { serverOffset = Number(snap.val() || 0); });
 
     bindGame(currentGame);
 
@@ -546,15 +496,15 @@
     onAuthStateChanged(auth, async user => {
       if (!user) return;
       myUid = user.uid;
+      setStatus("live");
+      bindGame(currentGame);
       try {
         const uRef = ref(db, `users/${myUid}`);
         await set(uRef, { code: myCode, lastSeen: nowServer() });
-        await onDisconnect(uRef).remove();
-        setStatus("live");
+        await onDisconnect(uRef).remove().catch(() => {});
       } catch (e) {
         setStatus("err", e.code || e.message);
       }
-      bindGame(currentGame);
     });
   </script>
 </body>
