@@ -67,7 +67,7 @@
     .seat.ok { background: #193826; border-color: var(--ok); }
     .seat.bad { background: #3d1d22; border-color: var(--bad); }
     .seat.boss { border-width: 2px; border-color: #e6c675; }
-    .seat .idx { font-size: 9px; color: var(--muted); position: top; }
+    .seat .idx { font-size: 9px; color: var(--muted); }
 
     .arena {
       position: relative; background: #0b0d0c; border: 1px solid #262c27;
@@ -138,22 +138,25 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getDatabase, ref, set, update, remove, onValue, onDisconnect, runTransaction, get
+      getDatabase, ref, set, update, onValue, onDisconnect, runTransaction, get
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
-      apiKey: "REPLACE_API_KEY",
+      apiKey: "AIzaSyA_Q7bSfrkhKStZma1mp6iC8uRbLG2N2Qo",
       authDomain: "ortakgogul.firebaseapp.com",
       databaseURL: "https://ortakgogul-default-rtdb.asia-southeast1.firebasedatabase.app",
       projectId: "ortakgogul",
-      storageBucket: "ortakgogul.appspot.com",
-      messagingSenderId: "REPLACE_SENDER_ID",
-      appId: "REPLACE_APP_ID"
+      storageBucket: "ortakgogul.firebasestorage.app",
+      messagingSenderId: "949590962361",
+      appId: "1:949590962361:web:0d60c1760a1ea708c52b68",
+      measurementId: "G-8VNE40T22C"
     };
 
     const app = initializeApp(firebaseConfig);
+    isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
     const auth = getAuth(app);
     const db = getDatabase(app);
 
