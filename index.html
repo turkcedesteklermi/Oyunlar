@@ -13,6 +13,8 @@
       --accent: #d6b36a;
       --ok: #38c172;
       --bad: #e35d6a;
+      --teamA: #68a6d6;
+      --teamB: #d67a68;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
@@ -30,49 +32,139 @@
     }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 12px; gap: 8px;
+      padding: 8px 10px; gap: 6px;
       border-bottom: 1px solid #262c27;
       background: var(--panel);
     }
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 10px; border-radius: 999px;
-      border: 1px solid #353d36; font-size: 13px; letter-spacing: 2px;
+      padding: 6px 9px; border-radius: 999px;
+      border: 1px solid #353d36; font-size: 12px; letter-spacing: 1.5px;
+      flex-shrink: 0;
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
     .dot.live { background: var(--ok); }
     .dot.err { background: var(--bad); }
-    .tabs { display: flex; gap: 6px; }
+    .tabs {
+      display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
     .tab, .btn {
       background: #232924; color: var(--ink); border: 1px solid #384139;
-      border-radius: 10px; padding: 8px 12px; font-size: 16px; cursor: pointer;
+      border-radius: 10px; padding: 7px 10px; font-size: 14px; cursor: pointer;
+      flex-shrink: 0;
     }
-    .tab.active { border-color: var(--accent); color: var(--accent); background: #2c291f; }
+    .tab.active, .btn.active { border-color: var(--accent); color: var(--accent); background: #2c291f; }
+    .chat-ghost {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 8px;
+      color: var(--muted); text-decoration: none; font-size: 12px;
+      border: 1px solid transparent; opacity: 0.45; flex-shrink: 0;
+    }
+    .chat-ghost:hover, .chat-ghost:focus-visible {
+      opacity: 1; color: var(--accent); border-color: #384139; background: #232924;
+    }
 
     .stage {
-      display: grid; grid-template-rows: auto 1fr; gap: 10px;
-      padding: 10px; overflow: hidden;
+      display: grid; grid-template-rows: auto 1fr; gap: 8px;
+      padding: 8px 10px; overflow: hidden;
     }
     .seats {
-      display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px;
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
     }
     .seat {
-      aspect-ratio: 1 / 1; border-radius: 10px;
+      aspect-ratio: 1 / 1; border-radius: 9px;
       border: 1px solid #323933; background: var(--panel);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 11px; cursor: pointer;
+      font-size: 10px; cursor: pointer; position: relative;
     }
+    .seat.team-a { border-color: #3c6585; }
+    .seat.team-b { border-color: #85463c; }
     .seat.me { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
     .seat.ok { background: #193826; border-color: var(--ok); }
     .seat.bad { background: #3d1d22; border-color: var(--bad); }
     .seat.boss { border-width: 2px; border-color: #e6c675; }
-    .seat .idx { font-size: 9px; color: var(--muted); }
+    .seat .idx { font-size: 8px; color: var(--muted); }
 
     .arena {
       position: relative; background: #0b0d0c; border: 1px solid #262c27;
       border-radius: 14px; display: flex; align-items: center; justify-content: center;
-      overflow: hidden;
+      overflow: hidden; padding: 8px;
     }
+    .arena-content {
+      position: relative; z-index: 1; width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    canvas#overlayCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 2; pointer-events: none; touch-action: none;
+    }
+    canvas#overlayCanvas.drawing {
+      pointer-events: auto;
+      background: rgba(11, 13, 12, 0.25);
+    }
+
+    .corner-tools {
+      position: fixed; right: 12px; bottom: 72px; z-index: 30;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .fab {
+      width: 42px; height: 42px; border-radius: 12px;
+      border: 1px solid #3c463d; background: rgba(26, 30, 27, 0.92);
+      color: var(--ink); font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .fab.active { border-color: var(--accent); color: var(--accent); }
+
+    .call-modal {
+      position: fixed; left: 12px; bottom: 72px; z-index: 35;
+      width: min(320px, calc(100vw - 76px));
+      background: #171b18; border: 1px solid #3a443b; border-radius: 14px;
+      padding: 8px; display: none; flex-direction: column; gap: 8px;
+    }
+    .call-modal.open { display: flex; }
+    .call-videos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .call-videos video {
+      width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+      background: #0a0c0b; border-radius: 8px; border: 1px solid #2b322c;
+    }
+    .call-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+
+    .chat-drawer {
+      position: fixed; right: 12px; bottom: 124px; z-index: 40;
+      width: min(360px, calc(100vw - 24px)); max-height: 62dvh;
+      background: #161a17; border: 1px solid #3c463d; border-radius: 14px;
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    .chat-drawer.open { display: flex; }
+    .chat-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; border-bottom: 1px solid #272e28; font-size: 12px;
+    }
+    .chat-list {
+      padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+      flex: 1;
+    }
+    .msg {
+      background: #1f2520; border: 1px solid #2f3830; border-radius: 10px;
+      padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .msg-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 10px; }
+    .msg img { max-width: 100%; max-height: 160px; border-radius: 8px; object-fit: contain; }
+    .msg audio { width: 100%; height: 28px; }
+    .del-btn {
+      background: #351b1e; color: var(--bad); border: 1px solid #6b2e35;
+      border-radius: 6px; padding: 2px 6px; font-size: 10px; cursor: pointer;
+    }
+    .chat-form {
+      display: flex; gap: 5px; padding: 8px; border-top: 1px solid #272e28; align-items: center;
+    }
+    .chat-input {
+      flex: 1; min-width: 0; background: #0e110f; color: var(--ink);
+      border: 1px solid #353e36; border-radius: 8px; padding: 6px 8px; font-size: 12px;
+    }
+
     .g1-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; }
     .g1-choices { display: flex; gap: 20px; }
     .shape-btn {
@@ -90,19 +182,60 @@
       border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center;
       font-size: 64px; background: var(--panel);
     }
+
+    .g4-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 440px; }
+    .g4-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+      width: 100%; background: var(--panel); padding: 8px; border-radius: 12px; border: 1px solid #2e362f;
+    }
+    .g4-cell {
+      aspect-ratio: 1 / 1; border-radius: 8px; border: 1px solid #384139;
+      background: #111412; color: var(--ink); font-size: 20px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .g4-meta { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+
+    .g5-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 520px; }
+    .g5-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; }
+    .g5-tasks { display: flex; gap: 8px; }
+    .g5-pip { width: 22px; height: 22px; border-radius: 6px; border: 1px solid #3e473f; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .g5-pip.done { background: #1d422c; border-color: var(--ok); color: var(--ok); }
+    .g5-board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
+    .g5-card {
+      background: var(--panel); border: 1px solid #363e37; border-radius: 10px;
+      padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px;
+    }
+
+    .g6-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 460px; }
+    .g6-scores { display: flex; gap: 18px; font-size: 14px; }
+    .g6-a { color: var(--teamA); }
+    .g6-b { color: var(--teamB); }
+    .g6-grid {
+      display: grid; grid-template-columns: repeat(9, 1fr); gap: 3px;
+      width: 100%; background: var(--panel); padding: 6px; border-radius: 12px; border: 1px solid #2e362f;
+    }
+    .g6-cell {
+      aspect-ratio: 1 / 1; border-radius: 5px; background: #101311; border: 1px solid #272e28;
+      display: flex; align-items: center; justify-content: center; font-size: 11px; position: relative;
+    }
+    .g6-cell.wall-h { border-top: 3px solid var(--accent); }
+    .g6-cell.wall-v { border-left: 3px solid var(--accent); }
+    .g6-p.a { color: var(--teamA); font-weight: bold; }
+    .g6-p.b { color: var(--teamB); font-weight: bold; }
+
     .controls {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      padding: 8px 12px 12px; background: var(--panel); border-top: 1px solid #262c27;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 7px 10px 10px; background: var(--panel); border-top: 1px solid #262c27;
       flex-wrap: wrap;
     }
-    .dpad { display: grid; grid-template-columns: repeat(3, 46px); gap: 4px; }
-    .dpad .empty { width: 46px; height: 46px; }
-    .spec-pill { font-size: 12px; color: var(--accent); padding: 4px 8px; border: 1px solid #4d4329; border-radius: 999px; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 42px); gap: 3px; }
+    .dpad .empty { width: 42px; height: 42px; }
+    .spec-pill { font-size: 11px; color: var(--accent); padding: 3px 7px; border: 1px solid #4d4329; border-radius: 999px; }
     .err-pill { font-size: 11px; color: var(--bad); padding: 4px 8px; border: 1px solid #6e2d35; border-radius: 999px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     @media (max-width: 640px) {
       .seats { grid-template-columns: repeat(5, 1fr); }
-      .seat { aspect-ratio: auto; height: 44px; }
+      .seat { aspect-ratio: auto; height: 40px; }
     }
   </style>
 </head>
@@ -118,15 +251,66 @@
         <button class="tab active" data-game="g1">△□</button>
         <button class="tab" data-game="g2">◎</button>
         <button class="tab" data-game="g3">⛺</button>
+        <button class="tab" data-game="g4">⠸</button>
+        <button class="tab" data-game="g5">◎?</button>
+        <button class="tab" data-game="g6">▥</button>
       </div>
+      <a class="chat-ghost" href="https://turkcedesteklermi.github.io/Chat/" rel="noopener" title="↗" aria-label="↗">↗</a>
     </div>
 
     <div class="stage">
       <div class="seats" id="seatsRow"></div>
-      <div class="arena" id="arena"></div>
+      <div class="arena" id="arena">
+        <div class="arena-content" id="arenaContent"></div>
+        <canvas id="overlayCanvas" width="900" height="600"></canvas>
+      </div>
     </div>
 
     <div class="controls" id="controls"></div>
+  </div>
+
+  <div class="corner-tools">
+    <button class="fab" id="chatFab" title="✉">✉</button>
+    <button class="fab" id="callFab" title="📞">📞</button>
+    <button class="fab" id="drawToggleFab" title="◍">◍</button>
+    <button class="fab" id="penFab" title="✎">✎</button>
+    <button class="fab" id="eraserFab" title="⌫">⌫</button>
+  </div>
+
+  <div class="call-modal" id="callModal">
+    <div class="call-row">
+      <span id="callStatus" style="font-size:11px;color:var(--accent)">·</span>
+      <div style="display:flex;gap:4px">
+        <button class="btn" id="camToggleBtn">📷✕</button>
+        <button class="btn" id="micToggleBtn">🎙✕</button>
+        <button class="btn" id="hangupBtn">✕</button>
+      </div>
+    </div>
+    <div class="call-videos">
+      <video id="localVideo" autoplay playsinline muted></video>
+      <video id="remoteVideo" autoplay playsinline></video>
+    </div>
+    <div class="call-row" id="incomingBar" style="display:none">
+      <span id="incomingFrom" style="font-size:11px"></span>
+      <div style="display:flex;gap:4px">
+        <button class="btn" id="acceptCallBtn">✓</button>
+        <button class="btn" id="rejectCallBtn">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-drawer" id="chatDrawer">
+    <div class="chat-head">
+      <span>✉</span>
+      <button class="btn" id="closeChatBtn" style="padding:3px 8px;font-size:11px">✕</button>
+    </div>
+    <div class="chat-list" id="chatList"></div>
+    <form class="chat-form" id="chatForm">
+      <input class="chat-input" id="chatInput" type="text" placeholder="···" autocomplete="off" />
+      <label class="btn" style="padding:6px 8px;font-size:12px;cursor:pointer">🖼<input type="file" id="imgInput" accept="image/*" hidden /></label>
+      <button type="button" class="btn" id="recBtn" style="padding:6px 8px;font-size:12px">🎤</button>
+      <button type="submit" class="btn" style="padding:6px 9px;font-size:12px">➤</button>
+    </form>
   </div>
 
   <script type="module">
@@ -134,7 +318,7 @@
     import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
     import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getDatabase, ref, set, onValue, onDisconnect, runTransaction, get
+      getDatabase, ref, set, push, remove, onValue, onChildAdded, onDisconnect, runTransaction, get
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
@@ -154,6 +338,10 @@
     const db = getDatabase(app);
 
     const GRID_SIZE = 16;
+    const G4_ROWS = 6, G4_COLS = 7;
+    const G6_SIZE = 9;
+    const G5_SYMS = ["△", "□", "○", "◇", "✦"];
+
     let currentGame = "g1";
     let myUid = null;
     let myCode = localStorage.getItem("colt5");
@@ -191,20 +379,37 @@
         const s = seatsData[i];
         const el = document.createElement("div");
         el.className = "seat";
+        if (currentGame === "g6") el.classList.add(i < 5 ? "team-a" : "team-b");
         if (myUid && s?.uid === myUid) el.classList.add("me");
         if (currentGame === "g3" && i === 0) el.classList.add("boss");
         if (currentGame === "g3" && gameState.state?.marks?.[i] === "ok") el.classList.add("ok");
         if (currentGame === "g3" && gameState.state?.marks?.[i] === "bad") el.classList.add("bad");
-        el.innerHTML = `<span class="idx">${i + 1}</span><span>${s ? s.code : "·"}</span>`;
+        if (currentGame === "g5" && gameState.ejected === i) el.classList.add("bad");
+
+        let sub = s ? s.code : "·";
+        if (currentGame === "g4" && s) {
+          const p = gameState.pair;
+          if (p?.p1 === i) sub = "△";
+          else if (p?.p2 === i) sub = "□";
+        }
+        el.innerHTML = `<span class="idx">${currentGame === "g6" ? (i < 5 ? "A" : "B") + (i % 5 + 1) : i + 1}</span><span>${sub}</span>`;
         el.onclick = () => {
           if (currentGame === "g1" && mySeat !== null && s && s.uid !== myUid) invite1v1(mySeat, i);
+          if (currentGame === "g5" && mySeat !== null && gameState.phase === "vote" && s && !gameState.dead?.[mySeat]) {
+            castVoteG5(i);
+          }
+          if (s && s.uid && s.uid !== myUid && callModePick) {
+            callModePick = false;
+            document.getElementById("callFab").classList.remove("active");
+            startCallRequest(s.uid, s.code);
+          }
         };
         row.appendChild(el);
       }
     }
 
     function renderArena() {
-      const arena = document.getElementById("arena");
+      const arena = document.getElementById("arenaContent");
       if (currentGame === "g1") {
         const matches = Object.values(gameState.matches || {});
         const active = matches.find(m => m.p1 === mySeat || m.p2 === mySeat) || matches[0];
@@ -221,10 +426,97 @@
       } else if (currentGame === "g2") {
         arena.innerHTML = `<canvas id="g2Canvas" width="512" height="512"></canvas>`;
         drawG2();
-      } else {
+      } else if (currentGame === "g3") {
         const cmd = gameState.state?.cmd || "·";
         const icon = cmd === "down" ? "⌄" : cmd === "up" ? "⌃" : "·";
         arena.innerHTML = `<div class="g3-signal">${icon}</div>`;
+      } else if (currentGame === "g4") {
+        const board = gameState.board || Array(G4_ROWS * G4_COLS).fill(0);
+        const pair = gameState.pair || {};
+        const turnSeat = gameState.turnSeat;
+        const winMark = gameState.winner || "·";
+        let cellsHtml = "";
+        for (let idx = 0; idx < G4_ROWS * G4_COLS; idx++) {
+          const v = board[idx];
+          const sym = v === 1 ? "△" : v === 2 ? "□" : "·";
+          cellsHtml += `<button class="g4-cell" data-col="${idx % G4_COLS}">${sym}</button>`;
+        }
+        arena.innerHTML = `
+          <div class="g4-wrap">
+            <div class="g4-meta">
+              <span>△:${pair.p1 ?? "·"}</span>
+              <span>□:${pair.p2 ?? "·"}</span>
+              <span>⇄:${turnSeat ?? "·"}</span>
+              <span>★:${winMark}</span>
+            </div>
+            <div class="g4-grid">${cellsHtml}</div>
+          </div>`;
+        arena.querySelectorAll(".g4-cell").forEach(btn => {
+          btn.onclick = () => dropG4(Number(btn.dataset.col));
+        });
+      } else if (currentGame === "g5") {
+        const myRole = mySeat !== null ? gameState.roles?.[mySeat] : null;
+        const roleSym = myRole === "imp" ? "✦" : myRole === "crew" ? "◎" : "👁";
+        const phase = gameState.phase || "task";
+        const totalTasks = gameState.totalTasks || 3;
+        let pips = "";
+        for (let i = 0; i < 3; i++) {
+          const sym = G5_SYMS[i];
+          const done = !!gameState.tasks?.[myUid]?.[sym];
+          pips += `<button class="g5-pip ${done ? "done" : ""}" data-sym="${sym}">${sym}</button>`;
+        }
+        let cards = "";
+        for (let i = 0; i < 10; i++) {
+          const s = seatsData[i];
+          if (!s) continue;
+          const dead = !!gameState.dead?.[i];
+          const vCount = Object.values(gameState.votes || {}).filter(v => v === i).length;
+          cards += `<div class="g5-card"><span>${i + 1}</span><span>${dead ? "✕" : s.code}</span><span>${phase === "vote" ? "▲" + vCount : "·"}</span></div>`;
+        }
+        arena.innerHTML = `
+          <div class="g5-wrap">
+            <div class="g5-bar">
+              <span class="spec-pill">${roleSym}</span>
+              <span>${phase === "vote" ? "▲▼" : "⚙"}</span>
+              <span>${totalTasks}</span>
+              <span>${gameState.ejected !== undefined && gameState.ejected !== null ? "✕" + (gameState.ejected + 1) : ""}</span>
+            </div>
+            <div class="g5-tasks">${pips}</div>
+            <div class="g5-board">${cards}</div>
+          </div>`;
+        arena.querySelectorAll(".g5-pip").forEach(p => {
+          p.onclick = () => completeTaskG5(p.dataset.sym);
+        });
+      } else if (currentGame === "g6") {
+        const players = gameState.players || {};
+        const walls = gameState.walls || {};
+        const scoreA = gameState.scoreA || 0;
+        const scoreB = gameState.scoreB || 0;
+        let gridHtml = "";
+        for (let y = 0; y < G6_SIZE; y++) {
+          for (let x = 0; x < G6_SIZE; x++) {
+            const k = `${x}_${y}`;
+            const p = players[k];
+            const w = walls[k] || {};
+            const cls = ["g6-cell"];
+            if (w.t) cls.push("wall-h");
+            if (w.l) cls.push("wall-v");
+            let inner = "";
+            if (p) inner = `<span class="g6-p ${p.team}">${p.seat + 1}</span>`;
+            else if (y === 0) inner = `<span style="opacity:.25">A</span>`;
+            else if (y === G6_SIZE - 1) inner = `<span style="opacity:.25">B</span>`;
+            gridHtml += `<div class="${cls.join(" ")}">${inner}</div>`;
+          }
+        }
+        arena.innerHTML = `
+          <div class="g6-wrap">
+            <div class="g6-scores">
+              <span class="g6-a">A: ${scoreA}</span>
+              <span>⇄ ${gameState.turn ?? "·"}</span>
+              <span class="g6-b">B: ${scoreB}</span>
+            </div>
+            <div class="g6-grid">${gridHtml}</div>
+          </div>`;
       }
     }
 
@@ -243,6 +535,22 @@
         html = mySeat === 0
           ? `<button class="btn" id="cmdDown">⌄</button><button class="btn" id="cmdUp">⌃</button>`
           : `<button class="btn" id="actDown">⌄</button><button class="btn" id="actUp">⌃</button>`;
+      } else if (currentGame === "g4") {
+        html = `<button class="btn" id="g4Reset">↺</button>`;
+      } else if (currentGame === "g5") {
+        html = `
+          <button class="btn" id="g5Call">🔔</button>
+          <button class="btn" id="g5Sab">⚡</button>
+          <button class="btn" id="g5Skip">⊘</button>
+          <button class="btn" id="g5Reset">↺</button>`;
+      } else if (currentGame === "g6") {
+        html = `
+          <div class="dpad">
+            <div class="empty"></div><button class="btn" data-g6="0,-1">↑</button><div class="empty"></div>
+            <button class="btn" data-g6="-1,0">←</button><button class="btn" data-g6="0,1">↓</button><button class="btn" data-g6="1,0">→</button>
+          </div>
+          <button class="btn" id="wallH">—</button>
+          <button class="btn" id="wallV">▏</button>`;
       } else {
         html = `<span style="color:var(--muted)">△ / □</span>`;
       }
@@ -261,6 +569,17 @@
           document.getElementById("actDown").onclick = () => reactG3("down");
           document.getElementById("actUp").onclick = () => reactG3("up");
         }
+      } else if (currentGame === "g4") {
+        document.getElementById("g4Reset").onclick = () => resetG4();
+      } else if (currentGame === "g5") {
+        document.getElementById("g5Call").onclick = () => setPhaseG5("vote");
+        document.getElementById("g5Sab").onclick = () => sabG5();
+        document.getElementById("g5Skip").onclick = () => castVoteG5("skip");
+        document.getElementById("g5Reset").onclick = () => resetG5();
+      } else if (currentGame === "g6") {
+        box.querySelectorAll("[data-g6]").forEach(b => b.onclick = () => moveG6(...b.dataset.g6.split(",").map(Number)));
+        document.getElementById("wallH").onclick = () => placeWallG6("h");
+        document.getElementById("wallV").onclick = () => placeWallG6("v");
       }
     }
 
@@ -320,7 +639,12 @@
         if (found === null && queueData[myUid]) await claimSeatOrQueue(gameId, myUid, myCode).catch(() => {});
         mySeat = found;
         document.getElementById("roleBadge").style.display = mySeat === null ? "inline-flex" : "none";
-        renderSeats(); renderControls();
+        if (mySeat !== null) {
+          if (gameId === "g4") await ensureG4Pair();
+          if (gameId === "g5") await ensureG5Role();
+          if (gameId === "g6") await ensureG6Player();
+        }
+        renderSeats(); renderControls(); renderArena();
       }, e => setStatus("err", e.code || e.message)));
 
       unsubs.push(onValue(queueRef, snap => { queueData = snap.val() || {}; }));
@@ -332,7 +656,7 @@
             if (c.uid === myUid) await armCellDisconnect(k);
           }
         }
-        renderArena();
+        renderSeats(); renderArena();
       }, e => setStatus("err", e.code || e.message)));
     }
 
@@ -449,6 +773,204 @@
       await set(ref(db, `games/g3/state/marks/${mySeat}`), cur.cmd === cmd ? "ok" : "bad");
     }
 
+    function checkWin4(board) {
+      const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (let r = 0; r < G4_ROWS; r++) {
+        for (let c = 0; c < G4_COLS; c++) {
+          const v = board[r * G4_COLS + c];
+          if (!v) continue;
+          for (const [dr, dc] of dirs) {
+            let ok = true;
+            for (let k = 1; k < 4; k++) {
+              const nr = r + dr * k, nc = c + dc * k;
+              if (nr < 0 || nr >= G4_ROWS || nc < 0 || nc >= G4_COLS || board[nr * G4_COLS + nc] !== v) {
+                ok = false; break;
+              }
+            }
+            if (ok) return v;
+          }
+        }
+      }
+      return 0;
+    }
+
+    async function ensureG4Pair() {
+      const active = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (active.length < 2) return;
+      await runTransaction(ref(db, "games/g4"), cur => {
+        const d = cur || {};
+        const p = d.pair || {};
+        const valid1 = active.includes(p.p1);
+        const valid2 = active.includes(p.p2) && p.p2 !== p.p1;
+        if (valid1 && valid2) return d;
+        const p1 = active[0];
+        const p2 = active[1];
+        return {
+          ...d,
+          pair: { p1, p2 },
+          turnSeat: d.turnSeat === p1 || d.turnSeat === p2 ? d.turnSeat : p1,
+          board: d.board || Array(G4_ROWS * G4_COLS).fill(0),
+          winner: d.winner || null
+        };
+      });
+    }
+
+    async function dropG4(col) {
+      if (mySeat === null) return;
+      await runTransaction(ref(db, "games/g4"), cur => {
+        if (!cur || cur.winner) return cur;
+        const pair = cur.pair || {};
+        const mark = mySeat === pair.p1 ? 1 : mySeat === pair.p2 ? 2 : 0;
+        if (!mark || cur.turnSeat !== mySeat) return cur;
+        const board = [...(cur.board || Array(G4_ROWS * G4_COLS).fill(0))];
+        let placed = -1;
+        for (let r = G4_ROWS - 1; r >= 0; r--) {
+          const idx = r * G4_COLS + col;
+          if (!board[idx]) { board[idx] = mark; placed = idx; break; }
+        }
+        if (placed === -1) return cur;
+        const w = checkWin4(board);
+        const nextSeat = mySeat === pair.p1 ? pair.p2 : pair.p1;
+        return {
+          ...cur,
+          board,
+          turnSeat: nextSeat,
+          winner: w === 1 ? "△" : w === 2 ? "□" : (board.every(Boolean) ? "=" : null)
+        };
+      });
+    }
+
+    async function resetG4() {
+      const active = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      await set(ref(db, "games/g4/board"), Array(G4_ROWS * G4_COLS).fill(0));
+      await set(ref(db, "games/g4/winner"), null);
+      if (active.length >= 2) {
+        await set(ref(db, "games/g4/pair"), { p1: active[0], p2: active[1] });
+        await set(ref(db, "games/g4/turnSeat"), active[0]);
+      }
+    }
+
+    async function ensureG5Role() {
+      if (mySeat === null) return;
+      await runTransaction(ref(db, `games/g5/roles/${mySeat}`), cur => {
+        if (cur) return cur;
+        const activeCount = Object.keys(seatsData).length;
+        const impCount = Object.values(gameState.roles || {}).filter(r => r === "imp").length;
+        return (activeCount >= 3 && impCount < 2 && mySeat % 4 === 0) ? "imp" : "crew";
+      });
+    }
+
+    async function completeTaskG5(sym) {
+      if (mySeat === null || gameState.dead?.[mySeat]) return;
+      await set(ref(db, `games/g5/tasks/${myUid}/${sym}`), true);
+      await runTransaction(ref(db, "games/g5/totalTasks"), cur => Math.max(0, (cur ?? 3) - 1));
+    }
+
+    async function setPhaseG5(phase) {
+      if (mySeat === null || gameState.dead?.[mySeat]) return;
+      await set(ref(db, "games/g5/phase"), phase);
+      await set(ref(db, "games/g5/votes"), null);
+    }
+
+    async function sabG5() {
+      if (mySeat === null || gameState.roles?.[mySeat] !== "imp") return;
+      await runTransaction(ref(db, "games/g5/totalTasks"), cur => (cur ?? 3) + 1);
+    }
+
+    async function castVoteG5(target) {
+      if (mySeat === null || gameState.dead?.[mySeat] || gameState.phase !== "vote") return;
+      await set(ref(db, `games/g5/votes/${mySeat}`), target);
+      const activeSeats = Object.keys(seatsData).map(Number).filter(i => !gameState.dead?.[i]);
+      const votes = { ...(gameState.votes || {}), [mySeat]: target };
+      if (activeSeats.length && Object.keys(votes).length >= activeSeats.length) {
+        const tallies = {};
+        for (const v of Object.values(votes)) if (v !== "skip") tallies[v] = (tallies[v] || 0) + 1;
+        const top = Object.entries(tallies).sort((a, b) => b[1] - a[1])[0];
+        if (top) await set(ref(db, `games/g5/dead/${top[0]}`), true);
+        await set(ref(db, "games/g5/ejected"), top ? Number(top[0]) : null);
+        await set(ref(db, "games/g5/phase"), "task");
+        await set(ref(db, "games/g5/votes"), null);
+      }
+    }
+
+    async function resetG5() {
+      await set(ref(db, "games/g5"), {
+        seats: seatsData,
+        phase: "task",
+        totalTasks: Math.max(3, Object.keys(seatsData).length * 2),
+        roles: {},
+        tasks: {},
+        votes: {},
+        dead: {},
+        ejected: null
+      });
+    }
+
+    async function ensureG6Player() {
+      if (mySeat === null) return;
+      const team = mySeat < 5 ? "a" : "b";
+      const startY = team === "a" ? G6_SIZE - 1 : 0;
+      const startX = Math.min(G6_SIZE - 1, 1 + (mySeat % 5) * 2);
+      const key = `${startX}_${startY}`;
+      await runTransaction(ref(db, "games/g6/players"), cur => {
+        const p = cur || {};
+        if (Object.values(p).some(item => item.uid === myUid)) return p;
+        if (!p[key]) p[key] = { uid: myUid, seat: mySeat, team };
+        return p;
+      });
+      await onDisconnect(ref(db, `games/g6/players/${key}`)).remove().catch(() => {});
+    }
+
+    async function moveG6(dx, dy) {
+      if (mySeat === null) return;
+      const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (!order.length) return;
+      await runTransaction(ref(db, "games/g6"), cur => {
+        const d = cur || {};
+        const turn = d.turn ?? order[0];
+        if (turn !== mySeat) return d;
+        const players = { ...(d.players || {}) };
+        const walls = d.walls || {};
+        const entry = Object.entries(players).find(([, v]) => v.uid === myUid);
+        if (!entry) return d;
+        const [oldKey, p] = entry;
+        const [x, y] = oldKey.split("_").map(Number);
+        const nx = Math.max(0, Math.min(G6_SIZE - 1, x + dx));
+        const ny = Math.max(0, Math.min(G6_SIZE - 1, y + dy));
+        if (dy < 0 && walls[oldKey]?.t) return d;
+        if (dy > 0 && walls[`${x}_${ny}`]?.t) return d;
+        if (dx < 0 && walls[oldKey]?.l) return d;
+        if (dx > 0 && walls[`${nx}_${y}`]?.l) return d;
+        const newKey = `${nx}_${ny}`;
+        if (players[newKey] && newKey !== oldKey) return d;
+        delete players[oldKey];
+        let scoreA = d.scoreA || 0;
+        let scoreB = d.scoreB || 0;
+        if (p.team === "a" && ny === 0) { scoreA += 1; players[`${x}_${G6_SIZE - 1}`] = { ...p }; }
+        else if (p.team === "b" && ny === G6_SIZE - 1) { scoreB += 1; players[`${x}_0`] = { ...p }; }
+        else players[newKey] = { ...p };
+        const nextTurn = order[(order.indexOf(mySeat) + 1) % order.length];
+        return { ...d, players, scoreA, scoreB, turn: nextTurn };
+      });
+    }
+
+    async function placeWallG6(orient) {
+      if (mySeat === null) return;
+      const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
+      if (!order.length) return;
+      await runTransaction(ref(db, "games/g6"), cur => {
+        const d = cur || {};
+        if ((d.turn ?? order[0]) !== mySeat) return d;
+        const entry = Object.entries(d.players || {}).find(([, v]) => v.uid === myUid);
+        if (!entry) return d;
+        const [k] = entry;
+        const walls = { ...(d.walls || {}) };
+        walls[k] = { ...(walls[k] || {}), [orient === "h" ? "t" : "l"]: true };
+        const nextTurn = order[(order.indexOf(mySeat) + 1) % order.length];
+        return { ...d, walls, turn: nextTurn };
+      });
+    }
+
     function drawG2() {
       const canvas = document.getElementById("g2Canvas");
       if (!canvas) return;
@@ -478,17 +1000,337 @@
       }
     }
 
+    // --- Ortak çizim katmanı (tüm oyun sekmeleri) ---
+    const overlayCanvas = document.getElementById("overlayCanvas");
+    const overlayCtx = overlayCanvas.getContext("2d");
+    let overlayEnabled = false;
+    let drawTool = "pen"; // "pen" | "eraser"
+    let drawingStroke = null;
+    let strokesData = {};
+
+    function redrawOverlay() {
+      overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      overlayCtx.lineCap = "round";
+      overlayCtx.lineJoin = "round";
+      for (const s of Object.values(strokesData || {})) {
+        if (!s?.pts || s.pts.length < 2) continue;
+        overlayCtx.save();
+        overlayCtx.globalCompositeOperation = s.tool === "eraser" ? "destination-out" : "source-over";
+        overlayCtx.strokeStyle = s.tool === "eraser" ? "rgba(0,0,0,1)" : (s.color || "#ece8dc");
+        overlayCtx.lineWidth = s.tool === "eraser" ? 26 : 3.5;
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(s.pts[0].x * overlayCanvas.width, s.pts[0].y * overlayCanvas.height);
+        for (let i = 1; i < s.pts.length; i++) {
+          overlayCtx.lineTo(s.pts[i].x * overlayCanvas.width, s.pts[i].y * overlayCanvas.height);
+        }
+        overlayCtx.stroke();
+        overlayCtx.restore();
+      }
+    }
+
+    function setOverlayMode(enabled, tool = drawTool) {
+      overlayEnabled = enabled;
+      drawTool = tool;
+      overlayCanvas.classList.toggle("drawing", overlayEnabled);
+      document.getElementById("drawToggleFab").classList.toggle("active", overlayEnabled);
+      document.getElementById("penFab").classList.toggle("active", overlayEnabled && drawTool === "pen");
+      document.getElementById("eraserFab").classList.toggle("active", overlayEnabled && drawTool === "eraser");
+    }
+
+    function pointerNorm(e) {
+      const r = overlayCanvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))
+      };
+    }
+
+    overlayCanvas.addEventListener("pointerdown", e => {
+      if (!overlayEnabled || !myUid) return;
+      overlayCanvas.setPointerCapture(e.pointerId);
+      const id = push(ref(db, "overlayDraw")).key;
+      drawingStroke = { id, uid: myUid, tool: drawTool, color: "#ece8dc", pts: [pointerNorm(e)] };
+      strokesData[id] = drawingStroke;
+      redrawOverlay();
+    });
+    overlayCanvas.addEventListener("pointermove", e => {
+      if (!drawingStroke) return;
+      drawingStroke.pts.push(pointerNorm(e));
+      strokesData[drawingStroke.id] = drawingStroke;
+      redrawOverlay();
+    });
+    async function finishStroke() {
+      if (!drawingStroke) return;
+      const s = drawingStroke;
+      drawingStroke = null;
+      await set(ref(db, `overlayDraw/${s.id}`), s).catch(() => {});
+    }
+    overlayCanvas.addEventListener("pointerup", finishStroke);
+    overlayCanvas.addEventListener("pointercancel", finishStroke);
+
+    document.getElementById("drawToggleFab").onclick = () => setOverlayMode(!overlayEnabled, drawTool);
+    document.getElementById("penFab").onclick = () => setOverlayMode(true, "pen");
+    document.getElementById("eraserFab").onclick = () => setOverlayMode(true, "eraser");
+
+    // --- Mesaj paneli (metin, resim, ses + 5sn sonra silme tuşu kaybolur) ---
+    const chatDrawer = document.getElementById("chatDrawer");
+    const chatList = document.getElementById("chatList");
+    document.getElementById("chatFab").onclick = () => chatDrawer.classList.toggle("open");
+    document.getElementById("closeChatBtn").onclick = () => chatDrawer.classList.remove("open");
+
+    let messagesCache = {};
+    function renderChat() {
+      const now = nowServer();
+      const entries = Object.entries(messagesCache)
+        .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0))
+        .slice(-60);
+      chatList.innerHTML = "";
+      for (const [id, m] of entries) {
+        const canDelete = (now - (m.ts || 0)) < 5000;
+        const div = document.createElement("div");
+        div.className = "msg";
+        const top = document.createElement("div");
+        top.className = "msg-top";
+        top.innerHTML = `<span>${m.code || "·"}</span>`;
+        if (canDelete) {
+          const del = document.createElement("button");
+          del.className = "del-btn";
+          del.textContent = "✕";
+          del.onclick = () => remove(ref(db, `chat/messages/${id}`)).catch(() => {});
+          top.appendChild(del);
+        }
+        div.appendChild(top);
+        if (m.text) {
+          const t = document.createElement("div");
+          t.textContent = m.text;
+          div.appendChild(t);
+        }
+        if (m.img) {
+          const img = document.createElement("img");
+          img.src = m.img;
+          div.appendChild(img);
+        }
+        if (m.audio) {
+          const aud = document.createElement("audio");
+          aud.controls = true;
+          aud.src = m.audio;
+          div.appendChild(aud);
+        }
+        chatList.appendChild(div);
+      }
+    }
+    setInterval(renderChat, 500);
+
+    async function sendChatPayload(payload) {
+      if (!myUid) return;
+      await push(ref(db, "chat/messages"), {
+        uid: myUid,
+        code: myCode,
+        ts: nowServer(),
+        ...payload
+      }).catch(() => {});
+    }
+
+    document.getElementById("chatForm").onsubmit = async e => {
+      e.preventDefault();
+      const inp = document.getElementById("chatInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      await sendChatPayload({ text });
+    };
+
+    document.getElementById("imgInput").onchange = async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const img = new Image();
+        img.onload = async () => {
+          const c = document.createElement("canvas");
+          const scale = Math.min(1, 480 / Math.max(img.width, img.height));
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          await sendChatPayload({ img: c.toDataURL("image/jpeg", 0.65) });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    };
+
+    let mediaRecorder = null, audioChunks = [];
+    document.getElementById("recBtn").onclick = async () => {
+      const btn = document.getElementById("recBtn");
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        btn.classList.remove("active");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = ev => { if (ev.data.size) audioChunks.push(ev.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const reader = new FileReader();
+          reader.onload = () => sendChatPayload({ audio: reader.result });
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        btn.classList.add("active");
+      } catch {}
+    };
+
+    // --- WebRTC P2P görüntülü arama (kamera ve ses varsayılan kapalı) ---
+    const callModal = document.getElementById("callModal");
+    const localVideo = document.getElementById("localVideo");
+    const remoteVideo = document.getElementById("remoteVideo");
+    const incomingBar = document.getElementById("incomingBar");
+    let callModePick = false;
+    let pc = null;
+    let localStream = null;
+    let camEnabled = false;
+    let micEnabled = false;
+    let activePeerUid = null;
+    let pendingOffer = null;
+    let iceUnsubs = [];
+
+    document.getElementById("callFab").onclick = () => {
+      callModal.classList.toggle("open");
+      if (callModal.classList.contains("open") && !activePeerUid) {
+        callModePick = !callModePick;
+        document.getElementById("callFab").classList.toggle("active", callModePick);
+        document.getElementById("callStatus").textContent = callModePick ? "↗" : "·";
+      }
+    };
+
+    async function ensureLocalMedia() {
+      if (localStream) return localStream;
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      localStream.getVideoTracks().forEach(t => { t.enabled = camEnabled; });
+      localStream.getAudioTracks().forEach(t => { t.enabled = micEnabled; });
+      localVideo.srcObject = localStream;
+      return localStream;
+    }
+
+    function syncMediaButtons() {
+      document.getElementById("camToggleBtn").textContent = camEnabled ? "📷" : "📷✕";
+      document.getElementById("micToggleBtn").textContent = micEnabled ? "🎙" : "🎙✕";
+    }
+
+    document.getElementById("camToggleBtn").onclick = async () => {
+      camEnabled = !camEnabled;
+      const stream = await ensureLocalMedia().catch(() => null);
+      if (stream) stream.getVideoTracks().forEach(t => { t.enabled = camEnabled; });
+      syncMediaButtons();
+    };
+
+    document.getElementById("micToggleBtn").onclick = async () => {
+      micEnabled = !micEnabled;
+      const stream = await ensureLocalMedia().catch(() => null);
+      if (stream) stream.getAudioTracks().forEach(t => { t.enabled = micEnabled; });
+      syncMediaButtons();
+    };
+
+    function createPeer(peerUid) {
+      if (pc) pc.close();
+      iceUnsubs.forEach(fn => fn());
+      iceUnsubs = [];
+      pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      pc.ontrack = ev => { remoteVideo.srcObject = ev.streams[0]; };
+      pc.onicecandidate = ev => {
+        if (ev.candidate && myUid) {
+          push(ref(db, `calls/${peerUid}/candidates/${myUid}`), ev.candidate.toJSON()).catch(() => {});
+        }
+      };
+      const candRef = ref(db, `calls/${myUid}/candidates/${peerUid}`);
+      iceUnsubs.push(onChildAdded(candRef, async snap => {
+        const c = snap.val();
+        if (c && pc) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      }));
+      return pc;
+    }
+
+    async function startCallRequest(peerUid, peerCode) {
+      camEnabled = false;
+      micEnabled = false;
+      syncMediaButtons();
+      activePeerUid = peerUid;
+      callModal.classList.add("open");
+      document.getElementById("callStatus").textContent = `⏳ ${peerCode}`;
+      await set(ref(db, `calls/${peerUid}/offer`), {
+        fromUid: myUid,
+        fromCode: myCode,
+        ts: nowServer()
+      });
+    }
+
+    async function acceptIncomingCall() {
+      if (!pendingOffer) return;
+      const peerUid = pendingOffer.fromUid;
+      activePeerUid = peerUid;
+      incomingBar.style.display = "none";
+      camEnabled = false;
+      micEnabled = false;
+      syncMediaButtons();
+
+      const stream = await ensureLocalMedia().catch(() => null);
+      const peer = createPeer(peerUid);
+      if (stream) stream.getTracks().forEach(track => peer.addTrack(track, stream));
+
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await set(ref(db, `calls/${peerUid}/answer`), {
+        fromUid: myUid,
+        sdp: offer.toJSON(),
+        ts: nowServer()
+      });
+      await remove(ref(db, `calls/${myUid}/offer`)).catch(() => {});
+      document.getElementById("callStatus").textContent = `◉ ${pendingOffer.fromCode}`;
+      pendingOffer = null;
+    }
+
+    document.getElementById("acceptCallBtn").onclick = () => acceptIncomingCall();
+    document.getElementById("rejectCallBtn").onclick = async () => {
+      incomingBar.style.display = "none";
+      pendingOffer = null;
+      if (myUid) await remove(ref(db, `calls/${myUid}/offer`)).catch(() => {});
+    };
+
+    async function hangupCall() {
+      if (pc) { pc.close(); pc = null; }
+      iceUnsubs.forEach(fn => fn());
+      iceUnsubs = [];
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+      if (myUid) await remove(ref(db, `calls/${myUid}`)).catch(() => {});
+      activePeerUid = null;
+      document.getElementById("callStatus").textContent = "·";
+    }
+    document.getElementById("hangupBtn").onclick = () => hangupCall();
+
     window.addEventListener("keydown", e => {
-      if (currentGame !== "g2") return;
       const map = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-      if (map[e.key]) { e.preventDefault(); stepG2("move", map[e.key]); }
-      if (e.key === " ") { e.preventDefault(); stepG2("split"); }
-      if (e.key.toLowerCase() === "w") stepG2("eject");
+      if (currentGame === "g2") {
+        if (map[e.key]) { e.preventDefault(); stepG2("move", map[e.key]); }
+        if (e.key === " ") { e.preventDefault(); stepG2("split"); }
+        if (e.key.toLowerCase() === "w") stepG2("eject");
+      } else if (currentGame === "g6" && map[e.key]) {
+        e.preventDefault();
+        moveG6(...map[e.key]);
+      }
     });
 
     document.querySelectorAll(".tab").forEach(t => t.onclick = () => bindGame(t.dataset.game));
 
     onValue(ref(db, ".info/serverTimeOffset"), snap => { serverOffset = Number(snap.val() || 0); });
+    onValue(ref(db, "overlayDraw"), snap => { strokesData = snap.val() || {}; redrawOverlay(); });
+    onValue(ref(db, "chat/messages"), snap => { messagesCache = snap.val() || {}; renderChat(); });
 
     bindGame(currentGame);
 
@@ -502,9 +1344,41 @@
         const uRef = ref(db, `users/${myUid}`);
         await set(uRef, { code: myCode, lastSeen: nowServer() });
         await onDisconnect(uRef).remove().catch(() => {});
+        await onDisconnect(ref(db, `calls/${myUid}`)).remove().catch(() => {});
       } catch (e) {
         setStatus("err", e.code || e.message);
       }
+
+      onValue(ref(db, `calls/${myUid}/offer`), snap => {
+        const offer = snap.val();
+        if (!offer || offer.fromUid === myUid) return;
+        pendingOffer = offer;
+        callModal.classList.add("open");
+        incomingBar.style.display = "flex";
+        document.getElementById("incomingFrom").textContent = `📞 ${offer.fromCode}`;
+      });
+
+      onValue(ref(db, `calls/${myUid}/answer`), async snap => {
+        const ans = snap.val();
+        if (!ans || !ans.sdp) return;
+        const peerUid = ans.fromUid;
+        activePeerUid = peerUid;
+        const stream = await ensureLocalMedia().catch(() => null);
+        const peer = createPeer(peerUid);
+        if (stream) stream.getTracks().forEach(track => peer.addTrack(track, stream));
+        await peer.setRemoteDescription(new RTCSessionDescription(ans.sdp)).catch(() => {});
+        const answer = await peer.createAnswer();
+        await peer.setLocalDescription(answer);
+        await set(ref(db, `calls/${peerUid}/answerAck`), { fromUid: myUid, sdp: answer.toJSON() }).catch(() => {});
+        document.getElementById("callStatus").textContent = `◉ ${peerUid.slice(0, 5)}`;
+      });
+
+      onValue(ref(db, `calls/${myUid}/answerAck`), async snap => {
+        const ack = snap.val();
+        if (ack?.sdp && pc && !pc.currentRemoteDescription) {
+          await pc.setRemoteDescription(new RTCSessionDescription(ack.sdp)).catch(() => {});
+        }
+      });
     });
   </script>
 </body>
