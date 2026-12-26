@@ -35,6 +35,8 @@
       padding: 8px 10px; gap: 6px;
       border-bottom: 1px solid #262c27;
       background: var(--panel);
+      position: relative;
+      z-index: 20;
     }
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
@@ -47,7 +49,7 @@
     .dot.err { background: var(--bad); }
     .tabs {
       display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
-      padding-bottom: 2px;
+      padding-bottom: 2px; min-width: 0; flex: 1;
     }
     .tabs::-webkit-scrollbar { display: none; }
     .tab, .btn {
@@ -58,12 +60,13 @@
     .tab.active, .btn.active { border-color: var(--accent); color: var(--accent); background: #2c291f; }
     .chat-ghost {
       display: inline-flex; align-items: center; justify-content: center;
-      width: 28px; height: 28px; border-radius: 8px;
-      color: var(--muted); text-decoration: none; font-size: 12px;
-      border: 1px solid transparent; opacity: 0.45; flex-shrink: 0;
+      width: 34px; height: 34px; border-radius: 9px;
+      color: var(--accent); text-decoration: none; font-size: 14px;
+      border: 1px solid #3c463d; background: #232924; opacity: 0.92;
+      flex-shrink: 0; position: relative; z-index: 25;
     }
     .chat-ghost:hover, .chat-ghost:focus-visible {
-      opacity: 1; color: var(--accent); border-color: #384139; background: #232924;
+      opacity: 1; color: var(--accent); border-color: var(--accent); background: #2c291f;
     }
 
     .stage {
@@ -216,8 +219,9 @@
     }
     .g6-cell {
       aspect-ratio: 1 / 1; border-radius: 5px; background: #101311; border: 1px solid #272e28;
-      display: flex; align-items: center; justify-content: center; font-size: 11px; position: relative;
+      display: flex; align-items: center; justify-content: center; font-size: 11px; position: relative; cursor: pointer;
     }
+    .g6-cell.wall-target { outline: 1px dashed rgba(214, 179, 106, 0.55); }
     .g6-cell.wall-h { border-top: 3px solid var(--accent); }
     .g6-cell.wall-v { border-left: 3px solid var(--accent); }
     .g6-p.a { color: var(--teamA); font-weight: bold; }
@@ -234,6 +238,15 @@
     .err-pill { font-size: 11px; color: var(--bad); padding: 4px 8px; border: 1px solid #6e2d35; border-radius: 999px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     @media (max-width: 640px) {
+      .topbar { padding: 6px 8px; gap: 4px; }
+      .badge { padding: 5px 7px; font-size: 11px; letter-spacing: 0.8px; }
+      .tab { padding: 6px 8px; font-size: 12px; }
+      .chat-ghost {
+        width: 34px; height: 34px; font-size: 14px;
+        opacity: 1; border-color: var(--accent);
+        background: #2c291f; color: var(--accent);
+        margin-right: env(safe-area-inset-right, 0px);
+      }
       .seats { grid-template-columns: repeat(5, 1fr); }
       .seat { aspect-ratio: auto; height: 40px; }
     }
@@ -341,6 +354,7 @@
     const G4_ROWS = 6, G4_COLS = 7;
     const G6_SIZE = 9;
     const G5_SYMS = ["△", "□", "○", "◇", "✦"];
+    const DM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
     let currentGame = "g1";
     let myUid = null;
@@ -358,6 +372,7 @@
     let unsubs = [];
     let serverOffset = 0;
     let lastError = "";
+    let g6WallMode = null; // null | "h" | "v"
     const myCellDisconnects = new Set();
 
     const dot = document.getElementById("connDot");
@@ -499,13 +514,14 @@
             const p = players[k];
             const w = walls[k] || {};
             const cls = ["g6-cell"];
+            if (g6WallMode) cls.push("wall-target");
             if (w.t) cls.push("wall-h");
             if (w.l) cls.push("wall-v");
             let inner = "";
             if (p) inner = `<span class="g6-p ${p.team}">${p.seat + 1}</span>`;
             else if (y === 0) inner = `<span style="opacity:.25">A</span>`;
             else if (y === G6_SIZE - 1) inner = `<span style="opacity:.25">B</span>`;
-            gridHtml += `<div class="${cls.join(" ")}">${inner}</div>`;
+            gridHtml += `<div class="${cls.join(" ")}" data-x="${x}" data-y="${y}">${inner}</div>`;
           }
         }
         arena.innerHTML = `
@@ -517,6 +533,14 @@
             </div>
             <div class="g6-grid">${gridHtml}</div>
           </div>`;
+        arena.querySelectorAll(".g6-cell").forEach(cell => {
+          cell.onclick = () => {
+            if (!g6WallMode) return;
+            const x = Number(cell.dataset.x);
+            const y = Number(cell.dataset.y);
+            placeWallG6(g6WallMode, x, y);
+          };
+        });
       }
     }
 
@@ -549,8 +573,8 @@
             <div class="empty"></div><button class="btn" data-g6="0,-1">↑</button><div class="empty"></div>
             <button class="btn" data-g6="-1,0">←</button><button class="btn" data-g6="0,1">↓</button><button class="btn" data-g6="1,0">→</button>
           </div>
-          <button class="btn" id="wallH">—</button>
-          <button class="btn" id="wallV">▏</button>`;
+          <button class="btn ${g6WallMode === "h" ? "active" : ""}" id="wallH">—</button>
+          <button class="btn ${g6WallMode === "v" ? "active" : ""}" id="wallV">▏</button>`;
       } else {
         html = `<span style="color:var(--muted)">△ / □</span>`;
       }
@@ -578,8 +602,16 @@
         document.getElementById("g5Reset").onclick = () => resetG5();
       } else if (currentGame === "g6") {
         box.querySelectorAll("[data-g6]").forEach(b => b.onclick = () => moveG6(...b.dataset.g6.split(",").map(Number)));
-        document.getElementById("wallH").onclick = () => placeWallG6("h");
-        document.getElementById("wallV").onclick = () => placeWallG6("v");
+        document.getElementById("wallH").onclick = () => {
+          g6WallMode = g6WallMode === "h" ? null : "h";
+          renderControls();
+          renderArena();
+        };
+        document.getElementById("wallV").onclick = () => {
+          g6WallMode = g6WallMode === "v" ? null : "v";
+          renderControls();
+          renderArena();
+        };
       }
     }
 
@@ -622,6 +654,7 @@
       clearSubs();
       currentGame = gameId;
       mySeat = null;
+      if (gameId !== "g6") g6WallMode = null;
       document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.game === gameId));
       renderSeats(); renderArena(); renderControls();
       if (!myUid) return;
@@ -954,21 +987,31 @@
       });
     }
 
-    async function placeWallG6(orient) {
+    async function placeWallG6(orient, targetX = null, targetY = null) {
       if (mySeat === null) return;
       const order = Object.keys(seatsData).map(Number).sort((a, b) => a - b);
       if (!order.length) return;
+      const prop = orient === "h" ? "t" : "l";
       await runTransaction(ref(db, "games/g6"), cur => {
         const d = cur || {};
         if ((d.turn ?? order[0]) !== mySeat) return d;
         const entry = Object.entries(d.players || {}).find(([, v]) => v.uid === myUid);
         if (!entry) return d;
-        const [k] = entry;
+        const [px, py] = entry[0].split("_").map(Number);
+        const x = targetX === null ? px : Math.max(0, Math.min(G6_SIZE - 1, targetX));
+        const y = targetY === null ? py : Math.max(0, Math.min(G6_SIZE - 1, targetY));
+        if (orient === "h" && y === 0) return d;
+        if (orient === "v" && x === 0) return d;
+        const k = `${x}_${y}`;
         const walls = { ...(d.walls || {}) };
-        walls[k] = { ...(walls[k] || {}), [orient === "h" ? "t" : "l"]: true };
+        if (walls[k]?.[prop]) return d;
+        walls[k] = { ...(walls[k] || {}), [prop]: true };
         const nextTurn = order[(order.indexOf(mySeat) + 1) % order.length];
         return { ...d, walls, turn: nextTurn };
       });
+      g6WallMode = null;
+      renderControls();
+      renderArena();
     }
 
     function drawG2() {
@@ -1072,16 +1115,32 @@
     document.getElementById("penFab").onclick = () => setOverlayMode(true, "pen");
     document.getElementById("eraserFab").onclick = () => setOverlayMode(true, "eraser");
 
-    // --- Mesaj paneli (metin, resim, ses + 5sn sonra silme tuşu kaybolur) ---
+    // --- Mesaj paneli (metin, resim, ses + 5sn sonra silme tuşu kaybolur + 1 hafta TTL) ---
     const chatDrawer = document.getElementById("chatDrawer");
     const chatList = document.getElementById("chatList");
     document.getElementById("chatFab").onclick = () => chatDrawer.classList.toggle("open");
     document.getElementById("closeChatBtn").onclick = () => chatDrawer.classList.remove("open");
 
     let messagesCache = {};
+    let lastCleanupTs = 0;
+
+    async function purgeExpiredMessages() {
+      if (!myUid) return;
+      const now = nowServer();
+      const staleIds = Object.entries(messagesCache)
+        .filter(([, m]) => (now - (m?.ts || 0)) > DM_TTL_MS)
+        .map(([id]) => id);
+      if (!staleIds.length) return;
+      for (const id of staleIds) {
+        delete messagesCache[id];
+        await remove(ref(db, `chat/messages/${id}`)).catch(() => {});
+      }
+    }
+
     function renderChat() {
       const now = nowServer();
       const entries = Object.entries(messagesCache)
+        .filter(([, m]) => (now - (m?.ts || 0)) <= DM_TTL_MS)
         .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0))
         .slice(-60);
       chatList.innerHTML = "";
@@ -1118,6 +1177,10 @@
         }
         chatList.appendChild(div);
       }
+      if (now - lastCleanupTs > 60000) {
+        lastCleanupTs = now;
+        purgeExpiredMessages();
+      }
     }
     setInterval(renderChat, 500);
 
@@ -1128,7 +1191,7 @@
         code: myCode,
         ts: nowServer(),
         ...payload
-      }).catch(() => {});
+      }).catch(e => setStatus("err", e.code || e.message));
     }
 
     document.getElementById("chatForm").onsubmit = async e => {
@@ -1160,7 +1223,18 @@
       e.target.value = "";
     };
 
-    let mediaRecorder = null, audioChunks = [];
+    let mediaRecorder = null, audioChunks = [], activeAudioStream = null;
+    function pickAudioMimeType() {
+      if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return "";
+      const candidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+        "audio/aac"
+      ];
+      return candidates.find(t => MediaRecorder.isTypeSupported(t)) || "";
+    }
     document.getElementById("recBtn").onclick = async () => {
       const btn = document.getElementById("recBtn");
       if (mediaRecorder && mediaRecorder.state === "recording") {
@@ -1169,20 +1243,41 @@
         return;
       }
       try {
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+          setStatus("err", "audio-unsupported");
+          return;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        activeAudioStream = stream;
         audioChunks = [];
-        mediaRecorder = new MediaRecorder(stream);
-        mediaRecorder.ondataavailable = ev => { if (ev.data.size) audioChunks.push(ev.data); };
+        const mimeType = pickAudioMimeType();
+        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) audioChunks.push(ev.data); };
+        mediaRecorder.onerror = ev => {
+          setStatus("err", ev.error?.name || "rec-error");
+          btn.classList.remove("active");
+          if (activeAudioStream) { activeAudioStream.getTracks().forEach(t => t.stop()); activeAudioStream = null; }
+        };
         mediaRecorder.onstop = async () => {
-          stream.getTracks().forEach(t => t.stop());
-          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const finalMime = mediaRecorder.mimeType || mimeType || "audio/webm";
+          if (activeAudioStream) { activeAudioStream.getTracks().forEach(t => t.stop()); activeAudioStream = null; }
+          mediaRecorder = null;
+          if (!audioChunks.length) return;
+          const blob = new Blob(audioChunks, { type: finalMime });
+          if (!blob.size) return;
           const reader = new FileReader();
-          reader.onload = () => sendChatPayload({ audio: reader.result });
+          reader.onload = async () => {
+            if (typeof reader.result === "string") await sendChatPayload({ audio: reader.result });
+          };
           reader.readAsDataURL(blob);
         };
-        mediaRecorder.start();
+        mediaRecorder.start(250);
         btn.classList.add("active");
-      } catch {}
+      } catch (err) {
+        btn.classList.remove("active");
+        if (activeAudioStream) { activeAudioStream.getTracks().forEach(t => t.stop()); activeAudioStream = null; }
+        setStatus("err", err?.name || err?.message || "mic-denied");
+      }
     };
 
     // --- WebRTC P2P görüntülü arama (kamera ve ses varsayılan kapalı) ---
@@ -1330,7 +1425,11 @@
 
     onValue(ref(db, ".info/serverTimeOffset"), snap => { serverOffset = Number(snap.val() || 0); });
     onValue(ref(db, "overlayDraw"), snap => { strokesData = snap.val() || {}; redrawOverlay(); });
-    onValue(ref(db, "chat/messages"), snap => { messagesCache = snap.val() || {}; renderChat(); });
+    onValue(ref(db, "chat/messages"), snap => {
+      messagesCache = snap.val() || {};
+      renderChat();
+      purgeExpiredMessages();
+    });
 
     bindGame(currentGame);
 
@@ -1340,6 +1439,7 @@
       myUid = user.uid;
       setStatus("live");
       bindGame(currentGame);
+      purgeExpiredMessages();
       try {
         const uRef = ref(db, `users/${myUid}`);
         await set(uRef, { code: myCode, lastSeen: nowServer() });
